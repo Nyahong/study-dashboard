@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>수업 학습 현황</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #1a1a1a;
+    color: #e0e0e0;
+    padding: 20px;
+    min-height: 100vh;
+  }
+  .grid3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stat-card {
+    background: #252525;
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .stat-label {
+    font-size: 11px;
+    color: #888;
+    letter-spacing: 0.04em;
+    margin-bottom: 6px;
+  }
+  .stat-value {
+    font-size: 26px;
+    font-weight: 500;
+    color: #e8e8e8;
+  }
+  .stat-unit {
+    font-size: 13px;
+    font-weight: 400;
+    color: #888;
+    margin-left: 3px;
+  }
+  .card {
+    background: #222;
+    border: 0.5px solid #333;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .card-label {
+    font-size: 11px;
+    color: #888;
+    letter-spacing: 0.04em;
+    margin-bottom: 14px;
+  }
+  .heatmap-wrap {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+  }
+  .day-labels {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 22px;
+    flex-shrink: 0;
+  }
+  .day-labels span {
+    font-size: 10px;
+    color: #666;
+    height: 20px;
+    line-height: 20px;
+  }
+  .heatmap-cols {
+    display: flex;
+    gap: 5px;
+    flex: 1;
+    overflow-x: auto;
+  }
+  .heatmap-col {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .heatmap-col-label {
+    font-size: 9px;
+    color: #666;
+    margin-bottom: 2px;
+    white-space: nowrap;
+  }
+  .heatmap-cell {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+  }
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 12px;
+    justify-content: flex-end;
+  }
+  .legend span { font-size: 11px; color: #666; }
+  .legend-box {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+  }
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 190px;
+  }
+  .week-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 0.5px solid #2e2e2e;
+  }
+  .week-bar-wrap { width: 80px; flex-shrink: 0; }
+  .week-bar {
+    height: 6px;
+    border-radius: 3px;
+  }
+  .week-info { flex: 1; }
+  .week-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: #d8d8d8;
+  }
+  .week-range {
+    font-size: 11px;
+    font-weight: 400;
+    color: #666;
+    margin-left: 6px;
+  }
+  .week-count {
+    font-size: 13px;
+    color: #aaa;
+    margin-left: 8px;
+  }
+  .week-note {
+    font-size: 12px;
+    color: #666;
+    margin-top: 2px;
+  }
+</style>
+</head>
+<body>
+
+<div class="grid3">
+  <div class="stat-card">
+    <div class="stat-label">총 학습일</div>
+    <div class="stat-value" id="stat-total">—<span class="stat-unit">일</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">최장 연속 학습</div>
+    <div class="stat-value" id="stat-streak">—<span class="stat-unit">일</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">출석률</div>
+    <div class="stat-value" id="stat-rate">—<span class="stat-unit">%</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-label">학습 히트맵 — 3월~5월</div>
+  <div class="heatmap-wrap">
+    <div class="day-labels">
+      <span>월</span><span>화</span><span>수</span><span>목</span><span>금</span>
+    </div>
+    <div class="heatmap-cols" id="heatmap"></div>
+  </div>
+  <div class="legend">
+    <span>미수강</span>
+    <div class="legend-box" style="background:#3a3a3a;"></div>
+    <div class="legend-box" style="background:#9FE1CB;"></div>
+    <div class="legend-box" style="background:#1D9E75;"></div>
+    <span>수강</span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-label">주차별 학습일</div>
+  <div class="chart-wrap">
+    <canvas id="weekChart" role="img" aria-label="주차별 학습일 수 막대 그래프">3월 3주 3일, 3월 4주 4일, 3월 5주 5일, 4월 2주 5일, 4월 3주 4일, 4월 4주 4일, 4월 5주 4일, 5월 1주 2일</canvas>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:0;">
+  <div class="card-label">주차 요약</div>
+  <div id="weekList"></div>
+</div>
+
+<script>
+const studyDates = new Set([
+  '2026-03-18','2026-03-19','2026-03-20',
+  '2026-03-23','2026-03-24','2026-03-25','2026-03-27',
+  '2026-03-30','2026-03-31',
+  '2026-04-01','2026-04-02','2026-04-03',
+  '2026-04-06','2026-04-07','2026-04-08','2026-04-09','2026-04-10',
+  '2026-04-13','2026-04-14','2026-04-15','2026-04-16',
+  '2026-04-20','2026-04-21','2026-04-22','2026-04-24',
+  '2026-04-27','2026-04-28','2026-04-29','2026-04-30',
+  '2026-05-04','2026-05-06'
+]);
+
+const holidays = new Set(['2026-05-05']);
+
+const weeks = [
+  { label:'3월 3주', range:'3/18~20', days:['2026-03-16','2026-03-17','2026-03-18','2026-03-19','2026-03-20'] },
+  { label:'3월 4주', range:'3/23~27', days:['2026-03-23','2026-03-24','2026-03-25','2026-03-26','2026-03-27'] },
+  { label:'3월 5주', range:'3/30~4/3', days:['2026-03-30','2026-03-31','2026-04-01','2026-04-02','2026-04-03'] },
+  { label:'4월 2주', range:'4/6~10', days:['2026-04-06','2026-04-07','2026-04-08','2026-04-09','2026-04-10'] },
+  { label:'4월 3주', range:'4/13~17', days:['2026-04-13','2026-04-14','2026-04-15','2026-04-16','2026-04-17'] },
+  { label:'4월 4주', range:'4/20~24', days:['2026-04-20','2026-04-21','2026-04-22','2026-04-23','2026-04-24'] },
+  { label:'4월 5주', range:'4/27~30', days:['2026-04-27','2026-04-28','2026-04-29','2026-04-30','2026-05-01'] },
+  { label:'5월 1주', range:'5/4~6', days:['2026-05-04','2026-05-05','2026-05-06','2026-05-07','2026-05-08'] },
+];
+
+const weekNotes = [
+  '수업 시작 — AI 기본 이해 및 활용',
+  '목요일 미수강',
+  '5일 개근',
+  '5일 개근',
+  '금요일 미수강',
+  '목요일 미수강',
+  '금요일 미수강',
+  '어린이날 휴무 포함'
+];
+
+const total = studyDates.size;
+const today = '2026-05-06';
+const possibleDays = weeks.flatMap(w => w.days)
+  .filter(d => !holidays.has(d) && d <= today && new Date(d).getDay() !== 0 && new Date(d).getDay() !== 6).length;
+const rate = Math.round(total / possibleDays * 100);
+
+const sortedDates = [...studyDates].sort();
+let maxStreak = 0, cur = 0;
+for (let i = 0; i < sortedDates.length; i++) {
+  if (i === 0) { cur = 1; }
+  else {
+    const diff = (new Date(sortedDates[i]) - new Date(sortedDates[i-1])) / 86400000;
+    cur = (diff === 1 || diff === 3) ? cur + 1 : 1;
+  }
+  if (cur > maxStreak) maxStreak = cur;
+}
+
+document.getElementById('stat-total').innerHTML = total + '<span class="stat-unit">일</span>';
+document.getElementById('stat-streak').innerHTML = maxStreak + '<span class="stat-unit">일</span>';
+document.getElementById('stat-rate').innerHTML = rate + '<span class="stat-unit">%</span>';
+
+const heatmap = document.getElementById('heatmap');
+weeks.forEach(w => {
+  const col = document.createElement('div');
+  col.className = 'heatmap-col';
+  const lbl = document.createElement('div');
+  lbl.className = 'heatmap-col-label';
+  lbl.textContent = w.label;
+  col.appendChild(lbl);
+  w.days.forEach(d => {
+    const cell = document.createElement('div');
+    cell.className = 'heatmap-cell';
+    const future = d > today;
+    const isHoliday = holidays.has(d);
+    const studied = studyDates.has(d);
+    if (future || isHoliday) cell.style.background = 'transparent';
+    else if (studied) cell.style.background = '#1D9E75';
+    else cell.style.background = '#3a3a3a';
+    cell.title = d.slice(5).replace('-','/') + (isHoliday?' (공휴일)':studied?' 수강':' 미수강');
+    col.appendChild(cell);
+  });
+  heatmap.appendChild(col);
+});
+
+const weekCounts = weeks.map(w => w.days.filter(d => studyDates.has(d)).length);
+
+new Chart(document.getElementById('weekChart'), {
+  type: 'bar',
+  data: {
+    labels: weeks.map(w => w.label),
+    datasets: [{
+      label: '학습일',
+      data: weekCounts,
+      backgroundColor: weekCounts.map(c => c===5?'#1D9E75':c>=4?'#5DCAA5':'#9FE1CB'),
+      borderRadius: 6,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.raw}일` } }
+    },
+    scales: {
+      y: {
+        min: 0, max: 5,
+        ticks: { stepSize: 1, color: '#666', font: { size: 11 } },
+        grid: { color: 'rgba(255,255,255,0.05)' }
+      },
+      x: {
+        ticks: { color: '#666', font: { size: 10 }, autoSkip: false, maxRotation: 0 },
+        grid: { display: false }
+      }
+    }
+  }
+});
+
+const weekList = document.getElementById('weekList');
+weeks.forEach((w, i) => {
+  const count = weekCounts[i];
+  const row = document.createElement('div');
+  row.className = 'week-row';
+  const bw = document.createElement('div');
+  bw.className = 'week-bar-wrap';
+  const bar = document.createElement('div');
+  bar.className = 'week-bar';
+  bar.style.width = (count/5*76) + 'px';
+  bar.style.background = count===5?'#1D9E75':count>=4?'#5DCAA5':'#9FE1CB';
+  bw.appendChild(bar);
+  const info = document.createElement('div');
+  info.className = 'week-info';
+  info.innerHTML = `<div><span class="week-title">${w.label}</span><span class="week-range">(${w.range})</span><span class="week-count">${count}일</span></div><div class="week-note">${weekNotes[i]}</div>`;
+  row.appendChild(bw);
+  row.appendChild(info);
+  weekList.appendChild(row);
+});
+</script>
+</body>
+</html>
